@@ -126,9 +126,11 @@ const splash=document.querySelector('#boot')
 function bootKey(e){if(e.key==='Escape')skipBoot()}
 function skipBoot(){if(!splash.isConnected)return;document.removeEventListener('keydown',bootKey);
  splash.remove();document.removeEventListener('keydown',skipBoot)
- if(fireBed&&!fireReady){
- fireReady=true
- fireBed.start()
+ if(fireBed&&!ambientReady){
+ ambientReady=true
+ const now=ac.currentTime
+ for(const source of reactorSources)source.start(now)
+ fireBed.start(now)
  audioSync()
  }
 }
@@ -355,7 +357,8 @@ const teal='#59fa99',gold='#ffaf53'
 const sound=document.querySelector('#sound')
 let ac,bus,noise,popTimer,enabled=true
 
-let fireBus,humBus,swell,fireBed,fireReady=false
+const reactorSources=[]
+let fireBus,humBus,swell,fireBed,ambientReady=false
 const fireLevel=$('#fire'),humLevel=$('#hum')
 function setLevels(){
  for(const input of [fireLevel,humLevel])input.previousElementSibling.value=input.value+'%'
@@ -373,7 +376,7 @@ for(const input of [fireLevel,humLevel]){
 setLevels()
 
 function offerSound(){
- if(!fireReady)return
+ if(!ambientReady)return
  if(!enabled||!ac||document.hidden)return
  const g=swell.gain,now=ac.currentTime
  g.cancelScheduledValues(now);g.setValueAtTime(1,now)
@@ -404,7 +407,7 @@ function audioSetup(){
  const tone=ac.createOscillator(),amp=ac.createGain()
  tone.frequency.value=hz;amp.gain.value=level
  modulate(tone.frequency,.12+hz*.00011,hz*.0015)
- tone.connect(amp).connect(turbine);tone.start()
+ tone.connect(amp).connect(turbine);reactorSources.push(tone)
  }
  noise=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate)
  const samples=noise.getChannelData(0)
@@ -418,13 +421,13 @@ function audioSetup(){
  modulate(filter.frequency,.18,frequency*.11);gain.gain.value=volume
  fan.connect(filter).connect(gain).connect(turbine)
  }
- fan.start()
+ reactorSources.push(fan)
  const bed=ac.createBufferSource(),filter=ac.createBiquadFilter()
  bed.buffer=noise;bed.loop=true;filter.frequency.value=690
  bed.connect(filter);layer(filter,.074,.45);fireBed=bed
 }
 function snap(strength=1){
- if(!fireReady)return
+ if(!ambientReady)return
  if(!enabled||document.hidden||!ac)return
  const src=ac.createBufferSource(),f=ac.createBiquadFilter(),now=ac.currentTime
  src.buffer=noise;f.type='bandpass';f.frequency.value=700+Math.random()*3100
@@ -448,7 +451,7 @@ function audioSync(){
  if(on){
  ac.resume().then(audioStatus,audioStatus)
  function crackle(){if(ac.state==='running')snap();popTimer=setTimeout(crackle,30+Math.random()**2*430)}
- if(fireReady)crackle()
+ if(ambientReady)crackle()
  }else popTimer=setTimeout(()=>ac.suspend(),250)
  audioStatus()
 }
